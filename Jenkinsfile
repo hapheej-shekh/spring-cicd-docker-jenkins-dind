@@ -52,7 +52,7 @@ pipeline {
                 docker rm docker-jenkins-dind-image || true
 				
                 # Run the new container
-                docker run -d -p 9090:8082 --name docker-jenkins-dind-image ${IMAGE_NAME}:${BUILD_NUMBER}
+                docker run -d -p 8083:8080 --name docker-jenkins-dind-image ${IMAGE_NAME}:${BUILD_NUMBER}
                 '''
             }
         }

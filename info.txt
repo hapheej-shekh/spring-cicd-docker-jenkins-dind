@@ -1,0 +1,114 @@
+We can run jenkins using-
+
+1. Mount the Docker socket
+2. Docker-in-Docker (DinD)
+
+Both approach allow Jenkins to run Docker commands, but they have very different implications.
+
+
+Mounting the Docker Socket
+--------------------------
+
+Using below command can achieve it-
+
+docker run -d --name jenkins -p 8082:8080 -p 50000:50000 -u root -v /var/run/docker.sock:/var/run/docker.sock 
+-v jenkins_home:/var/jenkins_home jenkins-with-maven
+
+Pros:
+	Lightweight, faster builds
+	Full access to host Docker daemon
+	No need for DinD setup
+
+Cons:
+	Jenkins container has access to host’s Docker — security risk
+	Breaks container isolation (Jenkins can manipulate host)
+
+Use this when:
+	You want to build Docker images on host from Jenkins safely & quickly
+	You're on a local dev machine or trusted VM
+
+
+
+Docker-in-Docker (DinD)
+-----------------------
+
+Run a separate DinD service container that Jenkins can talk to.
+Generally using Docker Compose file can do this
+
+Pros:
+	Jenkins doesn't touch host Docker — more isolated
+	Safer for shared or CI/CD cloud runners
+
+Cons:
+	Heavier
+	Slower builds (no cache reuse across host)
+	DinD can be unstable under load (nested containers)
+
+Use this when:
+	You need better isolation (e.g., CI pipelines in cloud)
+	You can't expose host Docker to Jenkins
+
+
+How to Use
+----------
+	-> Configure docker-compose.yml
+	-> Start Jenkins with DinD:		docker-compose up -d
+	-> Jenkins will now be able to run Docker commands using DinD service at tcp://dind:2375
+	-> Inside Jenkinsfile, make sure pipeline uses
+			environment {
+				DOCKER_HOST = 'tcp://dind:2375'
+			}
+	-> Or globally in Manage Jenkins → Configure System → Environment variables
+
+
+docker-compose.yml for DinD
+------------------
+
+version: '3.8'
+
+services:
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: jenkins
+    user: root
+    ports:
+      - "8082:8080"      # Jenkins web
+      - "50000:50000"    # Agent communication
+    volumes:
+      - jenkins_home:/var/jenkins_home
+    environment:
+      DOCKER_HOST: tcp://dind:2375
+    depends_on:
+      - dind
+
+  dind:
+    image: docker:dind
+    container_name: dind
+    privileged: true
+    expose:
+      - "2375"
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+
+volumes:
+  jenkins_home:
+
+----------------------
+
+Start jenkins--> docker-compose up -d
+
+
+Run Steps
+---------
+
+1. Create custom docker image
+	image-name--> jenkins-with-maven
+	Location--> Docker-Jenkins-Maven-Image-Custom\Dockerfile
+	
+2. Start jenkins--> docker-compose up -d
+
+
+
+
+
+
